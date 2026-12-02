@@ -3,7 +3,7 @@ FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a55
 WORKDIR /app
 
 COPY vendor/oqlts /app/vendor/oqlts
-RUN npm ci --prefix /app/vendor/oqlts && npm run build --prefix /app/vendor/oqlts
+RUN npm ci --ignore-scripts --prefix /app/vendor/oqlts && npm run build --prefix /app/vendor/oqlts
 
 COPY packages/cql-runtime/package.json ./packages/cql-runtime/
 COPY packages/cql-runtime/src ./packages/cql-runtime/src/
