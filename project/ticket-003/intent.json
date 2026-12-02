@@ -1,0 +1,79 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-003",
+  "summary": "Ignore vendor oqlts prepare hook in cql-runtime-server Dockerfile",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-003/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/cql-runtime-server/Dockerfile"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "72ce3ed46cb0e443e75a0506e50b2ebc0aa6dc66",
+    "targetBranch": "main",
+    "outcome": "Pass --ignore-scripts to npm ci on vendored oqlts inside packages/cql-runtime-server/Dockerfile so Alpine container builds succeed without bash or agent-host hooks.",
+    "nonGoals": [
+      "No runtime JavaScript or CQL grammar changes."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use npm ci --ignore-scripts --prefix /app/vendor/oqlts before npm run build --prefix /app/vendor/oqlts in packages/cql-runtime-server/Dockerfile.",
+      "components": [
+        {
+          "name": "cql-runtime-server-container",
+          "paths": [
+            "packages/cql-runtime-server/Dockerfile"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert ticket-003 commit on main."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "docker build -f packages/cql-runtime-server/Dockerfile ."
+        ],
+        "evidence": "cql-runtime-server image builds cleanly in node:22-alpine with vendored oqlts."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "Governance and Wellman checks pass."
+      }
+    ]
+  }
+}
