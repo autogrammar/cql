@@ -1,15 +1,16 @@
+# syntax=docker/dockerfile:1.7
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
 
 WORKDIR /app
 
-COPY vendor/oqlts /app/vendor/oqlts
-RUN npm ci --ignore-scripts --prefix /app/vendor/oqlts && npm run build --prefix /app/vendor/oqlts
+# 1. Install dependencies from manifests first so volatile source edits do not
+#    invalidate npm ci / npm install layers.
+COPY vendor/oqlts/package.json vendor/oqlts/package-lock.json* /app/vendor/oqlts/
+RUN --mount=type=cache,target=/root/.npm,id=cql-oqlts-npm-arm64 \
+    npm ci --ignore-scripts --prefer-offline --no-audit --no-fund --prefix /app/vendor/oqlts
 
 COPY packages/cql-runtime/package.json ./packages/cql-runtime/
-COPY packages/cql-runtime/src ./packages/cql-runtime/src/
 COPY packages/cql-runtime-server/package.json ./packages/cql-runtime-server/
-COPY packages/cql-runtime-server/src ./packages/cql-runtime-server/src/
-COPY runtime ./runtime
 
 # Mirror the dev layout: a root-level node_modules symlink so every package
 # (cql-runtime and cql-runtime-server) resolves @semcod/oqlts by walking up to
@@ -18,10 +19,22 @@ COPY runtime ./runtime
 RUN mkdir -p /app/node_modules/@semcod \
   && ln -s /app/vendor/oqlts /app/node_modules/@semcod/oqlts
 
-WORKDIR /app/packages/cql-runtime-server
 # `npm start` runs `node --import tsx …`, so tsx (a devDependency) must be
 # present at runtime — do NOT use --omit=dev here.
-RUN npm install
+RUN --mount=type=cache,target=/root/.npm,id=cql-runtime-npm-arm64 \
+    npm --prefix /app/packages/cql-runtime-server install --prefer-offline --no-audit --no-fund
+
+# 2. Build vendored oqlts sources (rsynced without node_modules/dist, so overlay
+#    preserves /app/vendor/oqlts/node_modules from step 1).
+COPY vendor/oqlts /app/vendor/oqlts
+RUN npm run build --prefix /app/vendor/oqlts
+
+# 3. Copy volatile runtime sources last.
+COPY packages/cql-runtime/src ./packages/cql-runtime/src/
+COPY packages/cql-runtime-server/src ./packages/cql-runtime-server/src/
+COPY runtime ./runtime
+
+WORKDIR /app/packages/cql-runtime-server
 
 ENV OQL_RUNTIME_HOST=0.0.0.0
 ENV OQL_RUNTIME_PORT=8101
