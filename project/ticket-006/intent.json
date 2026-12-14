@@ -1,0 +1,80 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-006",
+  "summary": "Align cql-runtime-server keepAliveTimeout above 630s nginx upstream",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-006/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "packages/cql-runtime-server/src/server.ts",
+    "packages/cql-runtime-server/tests/**"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "d8afa155f1e86e17120c4113b04d52ae9d532062",
+    "targetBranch": "main",
+    "outcome": "Configure server.keepAliveTimeout (650000 ms default) and server.headersTimeout (660000 ms default) in packages/cql-runtime-server/src/server.ts so idle sockets outlive connect-scenario nginx keepalive_timeout 630s.",
+    "nonGoals": [
+      "No OQL grammar, route, or Dockerfile changes."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Extract createOqlRuntimeServer() and resolveKeepAliveTimeouts() in packages/cql-runtime-server/src/server.ts and guard listen() to entrypoint execution so tests can verify HTTP server timeout configuration and socket reuse directly.",
+      "components": [
+        {
+          "name": "cql-runtime-server",
+          "paths": [
+            "packages/cql-runtime-server/src/server.ts",
+            "packages/cql-runtime-server/tests/keepalive-timeout.test.ts"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert ticket-006 commit on main."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "node --import tsx --test packages/cql-runtime-server/tests/keepalive-timeout.test.ts"
+        ],
+        "evidence": "Default 650000ms keepAliveTimeout, 660000ms headersTimeout, env override clamping, and HTTP connection reuse pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Governance check passes with 0 errors and 0 warnings."
+      }
+    ]
+  }
+}
