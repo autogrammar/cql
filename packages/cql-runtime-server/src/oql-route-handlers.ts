@@ -160,23 +160,24 @@ function handleScenarioBuild(body: JsonBody): RouteResult {
   };
 }
 
+function readMappingOptions(body: JsonBody) {
+  return {
+    environment: (body.environment as string | null | undefined) ?? null,
+    usageMode: readUsageMode(body),
+  };
+}
+
 function handleResolveTask(body: JsonBody): RouteResult {
   const hardwareMap = readHardwareMap(body);
   const task = (body.task ?? {}) as Record<string, unknown>;
-  const resolved = resolveTaskMapping(hardwareMap, task, {
-    environment: (body.environment as string | null | undefined) ?? null,
-    usageMode: readUsageMode(body),
-  });
+  const resolved = resolveTaskMapping(hardwareMap, task, readMappingOptions(body));
   return { status: resolved.ok ? 200 : 400, body: resolved };
 }
 
 function handleResolveFunc(body: JsonBody): RouteResult {
   const hardwareMap = readHardwareMap(body);
   const funcName = String(body.func_name ?? body.funcName ?? '');
-  const result = resolveFuncSteps(hardwareMap, funcName, {
-    environment: (body.environment as string | null | undefined) ?? null,
-    usageMode: readUsageMode(body),
-  });
+  const result = resolveFuncSteps(hardwareMap, funcName, readMappingOptions(body));
   return { status: result.ok === false ? 400 : 200, body: result };
 }
 
@@ -256,10 +257,9 @@ function handleExecMapped(body: JsonBody): RouteResult {
     };
   }
   const hardwareMap = readHardwareMap(body);
-  const environment = (body.environment as string | null | undefined) ?? null;
-  const usageMode = readUsageMode(body);
+  const options = readMappingOptions(body);
   const result = executeDsl(ssot.ast as never, body.context as never);
-  const mappedPlan = applyMappingToExecPlan(result.plan ?? [], hardwareMap, { environment, usageMode });
+  const mappedPlan = applyMappingToExecPlan(result.plan ?? [], hardwareMap, options);
   return {
     status: 200,
     body: {
