@@ -19,15 +19,19 @@ function stepsForWait(args: Record<string, unknown>): LegacyStep[] {
   return [{ type: 'wait', duration: str(args.value ?? args.raw), unit: args.unit }];
 }
 
+function limitStep(type: 'min' | 'max', sensor: unknown, value: unknown, unit: unknown): LegacyStep {
+  return { type, parameter: str(sensor), value: str(value), unit };
+}
+
 function stepsForMinMax(type: 'min' | 'max', args: Record<string, unknown>): LegacyStep[] {
-  return [{ type, parameter: str(args.sensor), value: str(args.value), unit: args.unit }];
+  return [limitStep(type, args.sensor, args.value, args.unit)];
 }
 
 function stepsForRange(args: Record<string, unknown>): LegacyStep[] {
   const unit = args.unit;
   return [
-    { type: 'min', parameter: str(args.sensor), value: str(args.min), unit },
-    { type: 'max', parameter: str(args.sensor), value: str(args.max), unit },
+    limitStep('min', args.sensor, args.min, unit),
+    limitStep('max', args.sensor, args.max, unit),
   ];
 }
 
