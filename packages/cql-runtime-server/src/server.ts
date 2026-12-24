@@ -78,4 +78,14 @@ if (isMainModule()) {
     // eslint-disable-next-line no-console
     console.log(`oql-runtime-server listening on http://${host}:${port}`);
   });
+
+  const shutdown = (signal: NodeJS.Signals): void => {
+    // eslint-disable-next-line no-console
+    console.log(`oql-runtime-server received ${signal}, shutting down`);
+    server.close(() => process.exit(0));
+    server.closeAllConnections?.();
+    setTimeout(() => process.exit(0), 2_000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
