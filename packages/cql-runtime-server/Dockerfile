@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS builder
 
 WORKDIR /app
 
@@ -19,8 +19,7 @@ COPY packages/cql-runtime-server/package.json ./packages/cql-runtime-server/
 RUN mkdir -p /app/node_modules/@semcod \
   && ln -s /app/vendor/oqlts /app/node_modules/@semcod/oqlts
 
-# `npm start` runs `node --import tsx …`, so tsx (a devDependency) must be
-# present at runtime — do NOT use --omit=dev here.
+# Install build-time toolchain (tsx brings esbuild) in builder only.
 RUN --mount=type=cache,target=/root/.npm,id=cql-runtime-npm-arm64 \
     npm --prefix /app/packages/cql-runtime-server install --prefer-offline --no-audit --no-fund
 
@@ -29,10 +28,25 @@ RUN --mount=type=cache,target=/root/.npm,id=cql-runtime-npm-arm64 \
 COPY vendor/oqlts /app/vendor/oqlts
 RUN npm run build --prefix /app/vendor/oqlts
 
-# 3. Copy volatile runtime sources last.
+# 3. Copy volatile runtime sources last and bundle to plain ESM JS (keeping
+#    @semcod/oqlts external so bind-mounted /app/vendor/oqlts/dist overrides work).
 COPY packages/cql-runtime/src ./packages/cql-runtime/src/
 COPY packages/cql-runtime-server/src ./packages/cql-runtime-server/src/
 COPY runtime ./runtime
+RUN ./packages/cql-runtime-server/node_modules/.bin/esbuild \
+    packages/cql-runtime-server/src/server.ts \
+    --bundle --platform=node --format=esm \
+    --external:@semcod/oqlts \
+    --outfile=packages/cql-runtime-server/dist/server.mjs
+
+FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+
+WORKDIR /app
+COPY --from=builder /app/vendor/oqlts/package.json /app/vendor/oqlts/package.json
+COPY --from=builder /app/vendor/oqlts/dist /app/vendor/oqlts/dist
+RUN mkdir -p /app/node_modules/@semcod \
+  && ln -s /app/vendor/oqlts /app/node_modules/@semcod/oqlts
+COPY --from=builder /app/packages/cql-runtime-server/dist/server.mjs ./packages/cql-runtime-server/dist/server.mjs
 
 WORKDIR /app/packages/cql-runtime-server
 
@@ -43,4 +57,4 @@ EXPOSE 8101
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8101/health || exit 1
 
-CMD ["npm", "start"]
+CMD ["node", "dist/server.mjs"]
