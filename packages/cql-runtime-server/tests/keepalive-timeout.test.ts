@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
 import { once } from 'node:events';
 import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
@@ -85,5 +87,38 @@ describe('oql-runtime-server HTTP socket reuse', () => {
     } finally {
       agent.destroy();
     }
+  });
+});
+
+describe('oql-runtime-server graceful shutdown', () => {
+  it('exits with code 0 promptly on SIGTERM even when run as main module', async () => {
+    const serverPath = path.resolve(import.meta.dirname, '..', 'src', 'server.ts');
+    const child = spawn(process.execPath, [...process.execArgv, serverPath], {
+      env: { ...process.env, OQL_RUNTIME_HOST: '127.0.0.1', OQL_RUNTIME_PORT: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const started = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('server did not start in time')), 5_000);
+      child.stdout.on('data', (chunk) => {
+        const text = String(chunk);
+        if (text.includes('listening on')) {
+          clearTimeout(timer);
+          resolve(text);
+        }
+      });
+      child.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`server exited early with code ${code}`));
+      });
+    });
+    assert.match(started, /listening on/);
+
+    const t0 = Date.now();
+    child.kill('SIGTERM');
+    const exitCode = await new Promise<number | null>((resolve) => {
+      child.once('exit', (code) => resolve(code));
+    });
+    assert.equal(exitCode, 0);
+    assert.ok(Date.now() - t0 < 2_000, `shutdown took ${Date.now() - t0}ms`);
   });
 });
