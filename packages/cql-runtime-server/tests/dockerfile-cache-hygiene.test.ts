@@ -24,3 +24,17 @@ test("cql-runtime-server Dockerfile uses BuildKit syntax, npm cache mounts, and 
   assert.ok(idxRuntimePkg > idxOqltsCi && idxRuntimeInstall > idxRuntimePkg);
   assert.ok(idxVendorSrc > idxRuntimeInstall && idxRuntimeSrc > idxVendorSrc);
 });
+
+test("cql-runtime-server Dockerfile compiles to JS in a multi-stage build without runtime tsx/esbuild", () => {
+  const text = fs.readFileSync(dockerfilePath, "utf8");
+  const fromMatches = text.match(/^FROM\s+node:22-alpine@/gm) ?? [];
+  assert.equal(fromMatches.length, 2, "expected builder and runtime stages");
+  assert.match(text, /AS builder/);
+  assert.match(text, /--external:@semcod\/oqlts/);
+  assert.match(text, /--outfile=packages\/cql-runtime-server\/dist\/server\.mjs/);
+  assert.match(text, /COPY --from=builder \/app\/vendor\/oqlts\/package\.json/);
+  assert.match(text, /COPY --from=builder \/app\/vendor\/oqlts\/dist/);
+  assert.match(text, /COPY --from=builder \/app\/packages\/cql-runtime-server\/dist\/server\.mjs/);
+  assert.match(text, /^CMD \["node", "dist\/server\.mjs"\]$/m);
+  assert.doesNotMatch(text, /^CMD \["npm", "start"\]$/m);
+});
